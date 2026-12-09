@@ -1,0 +1,74 @@
+name: Build HeartLab SwiftUI IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project HeartLab.xcodeproj \
+            -scheme HeartLab \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            PROVISIONING_PROFILE_SPECIFIER='' \
+            build 2>&1 | tee /tmp/build.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP="$(find ios/build -type d -name 'HeartLab.app' -print -quit 2>/dev/null)"
+          echo "APP=[$APP]"
+          test -n "$APP"
+          rm -rf Payload
+          mkdir -p Payload artifacts
+          cp -R "$APP" Payload/HeartLab.app
+          zip -qry HeartLab-Replica-SwiftUI.ipa Payload
+          cp HeartLab-Replica-SwiftUI.ipa artifacts/HeartLab-Replica-SwiftUI.ipa
+          ls -lh HeartLab-Replica-SwiftUI.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeartLab-SwiftUI-IPA
+          path: artifacts/HeartLab-Replica-SwiftUI.ipa
+
+      - name: Commit IPA artifact
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/HeartLab-Replica-SwiftUI.ipa
+          if git diff --cached --quiet; then
+            echo "No IPA changes"
+          else
+            git commit -m "build: SwiftUI IPA [skip ci]"
+            git pull --rebase || true
+            git push
+          fi
