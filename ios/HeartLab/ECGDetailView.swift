@@ -58,7 +58,7 @@ struct ECGDetailView: View {
                                 GeometryReader { geo in
                                     Color.clear
                                         .onAppear { waveWidth = max(1, geo.size.width) }
-                                        .onChange(of: geo.size.width) { _, w in waveWidth = max(1, w) }
+                                        .onChange(of: geo.size.width) { w in waveWidth = max(1, w) }
                                 }
                             )
                             .contentShape(Rectangle())
