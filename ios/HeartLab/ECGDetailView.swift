@@ -29,7 +29,7 @@ struct ECGDetailView: View {
                         .frame(height: 182).padding(.horizontal, 8)
 
                     HStack(spacing: 0) {
-                        ECGWave(seed: (Int(record.id) ?? 1) + 40, showGrid: false, beats: 12, lineColor: T.ecgRed.opacity(0.55)).frame(height: 34)
+                        ECGWave(seed: (Int(record.id) ?? 1) + 40, showGrid: false, lineColor: T.ecgRed.opacity(0.55), beats: 12).frame(height: 34)
                         RoundedRectangle(cornerRadius: 4).stroke(T.blue, lineWidth: 1.5).frame(width: 60, height: 30)
                     }.padding(.horizontal, 12)
 
