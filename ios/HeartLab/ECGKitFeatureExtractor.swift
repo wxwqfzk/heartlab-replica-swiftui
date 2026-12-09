@@ -224,11 +224,24 @@ enum ECGKitFeatureExtractor {
 
     // MARK: - QRS 宽度
 
-    /// 优先用 ECGKit 的 IntervalAnalysis；失败时按分类给保守估计（秒）。
+    /// 从 R 峰附近的信号能量估算 QRS 宽度（秒）。
+    /// 用 ECGKit 检测到的 R 峰作锚点，向两侧扩展到信号幅度降到峰值 25% 处。
     private static func estimateQRSWidth(_ base: [Float], peaks: [Int], centerPeak: Int, kind: ECGRecord.Classification) -> Double {
-        let report = RuleEngine.analyzeRhythm(base, fs: fs)
-        let intervals = IntervalAnalysis.measureIntervals(base, fs: fs, rhythm: report)
-        if let qrs = intervals.qrs, qrs > 0.02 && qrs < 0.30 { return qrs }
+        guard centerPeak >= 0, centerPeak < base.count else {
+            return kind == .pvc ? 0.155 : 0.088
+        }
+        let peakAmp = abs(base[centerPeak])
+        guard peakAmp > 0.05 else { return kind == .pvc ? 0.155 : 0.088 }
+        let threshold = peakAmp * 0.25
+        let maxSpan = Int(0.20 * fs)   // 最多向两侧各搜 200ms
+
+        var left = centerPeak
+        while left > max(0, centerPeak - maxSpan), abs(base[left]) > threshold { left -= 1 }
+        var right = centerPeak
+        while right < min(base.count - 1, centerPeak + maxSpan), abs(base[right]) > threshold { right += 1 }
+
+        let widthSec = Double(right - left) / fs
+        if widthSec > 0.03 && widthSec < 0.30 { return widthSec }
         switch kind {
         case .pvc: return 0.155
         case .uncertain: return 0.12
