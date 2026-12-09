@@ -15,8 +15,6 @@ targets:
           - "**/.DS_Store"
           - "ViewController.swift"
           - "Resources/**"
-    resources:
-      - path: HeartLab/Resources/BeatClassifier.mlmodelc
     info:
       path: HeartLab/Info.plist
       properties:

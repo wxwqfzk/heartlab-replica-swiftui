@@ -50,6 +50,11 @@ jobs:
           rm -rf Payload
           mkdir -p Payload artifacts
           cp -R "$APP" Payload/HeartLab.app
+          # 把原版 CoreML 模型直接复制进 bundle（XcodeGen 版本不识别 resources 键）
+          cp -R ios/HeartLab/Resources/BeatClassifier.mlmodelc Payload/HeartLab.app/
+          test -f Payload/HeartLab.app/BeatClassifier.mlmodelc/model.mil
+          test -f Payload/HeartLab.app/BeatClassifier.mlmodelc/weights/weight.bin
+          echo "CoreML model bundled OK"
           zip -qry HeartLab-Replica-SwiftUI.ipa Payload
           cp HeartLab-Replica-SwiftUI.ipa artifacts/HeartLab-Replica-SwiftUI.ipa
           ls -lh HeartLab-Replica-SwiftUI.ipa
