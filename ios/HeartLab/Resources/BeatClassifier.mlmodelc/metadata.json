@@ -1,0 +1,88 @@
+[
+  {
+    "shortDescription" : "Beat morphology classifier: Normal, PAC, PVC, Other",
+    "metadataOutputVersion" : "3.0",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 4)",
+        "shortDescription" : "",
+        "shape" : "[1, 4]",
+        "name" : "class_probabilities",
+        "type" : "MultiArray"
+      }
+    ],
+    "version" : "2.0",
+    "modelParameters" : [
+
+    ],
+    "author" : "HeartLab",
+    "specificationVersion" : 6,
+    "storagePrecision" : "Float16",
+    "license" : "Proprietary",
+    "mlProgramOperationTypeHistogram" : {
+      "Concat" : 2,
+      "Linear" : 4,
+      "Cast" : 3,
+      "Conv" : 9,
+      "Relu" : 9,
+      "Add" : 3,
+      "ExpandDims" : 1,
+      "ReduceMean" : 1,
+      "Squeeze" : 1,
+      "MaxPool" : 3
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
+    "stateSchema" : [
+
+    ],
+    "isUpdatable" : "0",
+    "availability" : {
+      "macOS" : "12.0",
+      "tvOS" : "15.0",
+      "visionOS" : "1.0",
+      "watchOS" : "8.0",
+      "iOS" : "15.0",
+      "macCatalyst" : "15.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 350)",
+        "shortDescription" : "",
+        "shape" : "[1, 350]",
+        "name" : "beat_waveform",
+        "type" : "MultiArray"
+      },
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 6)",
+        "shortDescription" : "",
+        "shape" : "[1, 6]",
+        "name" : "context_features",
+        "type" : "MultiArray"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript",
+      "com.github.apple.coremltools.source" : "torch==2.10.0",
+      "classes" : "Normal,PAC,PVC,Other",
+      "input_sampling_rate" : "512",
+      "input_window_size" : "350",
+      "com.github.apple.coremltools.conversion_date" : "2026-02-09",
+      "context_features" : "pre_rr_ratio,post_rr_ratio,coupling_ratio,local_variability,relative_hr,qrs_width_norm"
+    },
+    "generatedClassName" : "BeatClassifier",
+    "method" : "predict"
+  }
+]

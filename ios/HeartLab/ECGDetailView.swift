@@ -6,14 +6,15 @@ struct ECGDetailView: View {
     @State private var segment = 0
     @State private var showQTC = false
     @State private var showExport = false
+    @State private var prediction: BeatPrediction = BeatPrediction(normal: 1, pac: 0, pvc: 0, other: 0)
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 0) {
                     HStack(spacing: 8) {
-                        StatusChip(text: "可能的房性早搏", color: T.magenta, system: "A")
-                        StatusChip(text: "可能的室性早搏", color: T.teal, system: "V")
+                        StatusChip(text: "可能的房性早搏", color: prediction.hasPAC ? T.magenta : T.ink3, system: "A")
+                        StatusChip(text: "可能的室性早搏", color: prediction.hasPVC ? T.teal : T.ink3, system: "V")
                         Spacer()
                         Button(action: { showExport = true }) {
                             Label("PDF", systemImage: "doc.text.fill").font(.system(size: 12, weight: .semibold))
@@ -53,6 +54,7 @@ struct ECGDetailView: View {
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
         }
         .background(T.bg)
+        .onAppear { prediction = BeatClassifierService.shared.classify(record: record) }
         .navigationTitle("心电图详情")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -73,8 +75,58 @@ struct ECGDetailView: View {
         }
     }
 
+    /// 由原版 CoreML 模型 BeatClassifier 推理得到的四类概率。
+    private var modelAnalysisCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "cpu").foregroundColor(T.blue).font(.system(size: 15, weight: .semibold))
+                Text("智能分类").font(.system(size: 14, weight: .bold)).foregroundColor(T.ink)
+                Spacer()
+                Text(BeatClassifierService.shared.isModelAvailable ? "CoreML 模型" : "启发式")
+                    .font(.system(size: 10)).foregroundColor(T.ink3)
+                    .padding(.horizontal, 8).padding(.vertical, 3).background(T.bg).clipShape(Capsule())
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.seal.fill").foregroundColor(T.green).font(.system(size: 13))
+                Text("分类结果：\(prediction.dominantLabel)")
+                    .font(.system(size: 13, weight: .semibold)).foregroundColor(T.ink)
+                Spacer()
+                Text(String(format: "%.1f%%", prediction.dominantValue * 100))
+                    .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(T.green)
+            }
+            VStack(spacing: 7) {
+                ForEach(prediction.probabilities, id: \.label) { item in
+                    HStack(spacing: 8) {
+                        Text(item.label).font(.system(size: 11)).foregroundColor(T.ink2).frame(width: 52, alignment: .leading)
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(T.bg)
+                                Capsule().fill(barColor(for: item.label))
+                                    .frame(width: max(2, geo.size.width * CGFloat(min(1, item.value))))
+                            }
+                        }.frame(height: 6)
+                        Text(String(format: "%.0f%%", item.value * 100))
+                            .font(.system(size: 11, weight: .medium)).foregroundColor(T.ink2).frame(width: 34, alignment: .trailing)
+                    }
+                }
+            }
+            Text("基于 512 Hz 单心搏波形与 RR 间期特征，由原版 BeatClassifier 模型推理。仅供参考，不构成医疗诊断。")
+                .font(.system(size: 10)).foregroundColor(T.ink3).lineSpacing(3)
+        }.cardStyle(14)
+    }
+
+    private func barColor(for label: String) -> Color {
+        switch label {
+        case "正常": return T.green
+        case "房性早搏": return T.magenta
+        case "室性早搏": return T.teal
+        default: return T.amber
+        }
+    }
+
     private var detailSection: some View {
         VStack(spacing: 12) {
+            modelAnalysisCard
             FindingCard(icon: "checkmark.circle.fill", iconColor: T.green, title: "窦性心律 (SR)", text: record.note,
                         metrics: [("\(record.heartRate)", "BPM 平均心率", T.blue), ("\(record.minHR)–\(record.maxHR)", "心率范围", T.teal)])
             FindingCard(icon: "waveform.path.ecg", iconColor: T.blue, title: "心率变异性 (HRV)", text: "正常 HRV (\(record.hrv) ms) - 在典型范围内",
