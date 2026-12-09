@@ -1,6 +1,19 @@
 import Foundation
 import ECGKit
 
+/// 供界面浏览使用的完整信号：显示的波形、R 峰标记、早搏标注
+/// 与喂给 BeatClassifier 的输入来自同一份数据，避免"看到的和算的不是一回事"。
+struct ECGSignalData {
+    /// 去基线后的 30 秒信号（mV）
+    let volts: [Float]
+    let fs: Double
+    /// ECGKit 真实检测到的 R 峰采样下标
+    let peaks: [Int]
+    /// 与 peaks 对齐的逐搏类型：0 正常，1 房早 PAC，2 室早 PVC
+    let kinds: [Int]
+    var totalSeconds: Double { Double(volts.count) / max(1, fs) }
+}
+
 /// 融合层：用从 ecg-analyzer-build 只读复制来的 ECGKit 算法，
 /// 把「合成的完整 30 秒心电信号」变成原版 BeatClassifier 需要的
 /// 350 点单搏波形 + 6 个上下文特征。
@@ -105,9 +118,41 @@ enum ECGKitFeatureExtractor {
 
     // MARK: - 信号合成
 
+    /// 界面浏览用的完整数据：波形 + ECGKit 检测峰 + 逐搏早搏标注。
+    /// 显示与推理共用同一份信号，保证"看到的波形"就是"喂给模型的波形"。
+    static func displaySignal(for record: ECGRecord) -> ECGSignalData {
+        let (samples, anchors) = synthesizeSignalWithAnchors(for: record)
+        let base = SignalPreprocessor.removeBaseline(samples, fs: fs)
+        let peaks = RuleEngine.detectRPeaks(base, fs: fs)
+
+        // 把合成时记录的早搏类型映射到 ECGKit 检测到的 R 峰上（60ms 内视为同一搏）
+        var kinds = [Int](repeating: 0, count: peaks.count)
+        let tolerance = Int(fs * 0.06)
+        for (i, pk) in peaks.enumerated() {
+            var best: (pos: Int, kind: ECGRecord.Classification)? = nil
+            var bestDist = Int.max
+            for a in anchors {
+                let d = abs(a.pos - pk)
+                if d < bestDist { bestDist = d; best = a }
+            }
+            guard let hit = best, bestDist <= tolerance else { continue }
+            switch hit.kind {
+            case .pac: kinds[i] = 1
+            case .pvc: kinds[i] = 2
+            default: kinds[i] = 0
+            }
+        }
+        return ECGSignalData(volts: base, fs: fs, peaks: peaks, kinds: kinds)
+    }
+
     /// 合成 30 秒单导联信号（mV，512Hz）。
     /// 这是「真实算法的输入」——形态按分类生成，但后续所有特征都由 ECGKit 算出来。
     private static func synthesizeSignal(for record: ECGRecord) -> [Float] {
+        synthesizeSignalWithAnchors(for: record).samples
+    }
+
+    private static func synthesizeSignalWithAnchors(for record: ECGRecord)
+        -> (samples: [Float], anchors: [(pos: Int, kind: ECGRecord.Classification)]) {
         let n = Int(30 * fs)
         var out = [Float](repeating: 0, count: n)
         let hr = max(30, min(180, Double(record.heartRate)))
@@ -188,7 +233,7 @@ enum ECGKitFeatureExtractor {
             let drift = 0.03 * sin(Double(i) / fs * 2 * Double.pi * 0.25)
             out[i] = out[i] + Float(drift + rand() * noiseAmp)
         }
-        return out
+        return (out, beatPhases)
     }
 
     // MARK: - 波形切片

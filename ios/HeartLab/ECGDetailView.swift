@@ -8,6 +8,27 @@ struct ECGDetailView: View {
     @State private var showExport = false
     @State private var prediction: BeatPrediction = BeatPrediction(normal: 1, pac: 0, pvc: 0, other: 0)
 
+    // 波形浏览状态：三档缩放 + 视口中心（秒），参考 ecg-analyzer 的交互方式
+    @State private var signalData: ECGSignalData?
+    @State private var zoomIdx = 1
+    @State private var centerSec: Double = 0
+    @State private var showMarkers = true
+    @State private var showMinimap = true
+    @State private var waveWidth: CGFloat = 390
+    @State private var dragStartCenter: Double?
+    private let levelLabels = ["0.5x", "1x", "2x"]
+    private let levelSeconds: [Double] = [12, 6, 3]
+
+    private var visibleSeconds: Double {
+        min(levelSeconds[zoomIdx], signalData?.totalSeconds ?? 30)
+    }
+
+    private func setCenter(_ c: Double) {
+        guard let d = signalData else { return }
+        let half = visibleSeconds / 2
+        centerSec = min(max(half, c), max(half, d.totalSeconds - half))
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -26,21 +47,86 @@ struct ECGDetailView: View {
                     Text("R   \(record.duration) 秒心电图").font(.system(size: 10)).foregroundColor(T.ink3)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 4)
 
-                    ECGWave(seed: Int(record.id) ?? 1, showGrid: true, showLabels: true, beats: 7, highlightPVC: record.pvc > 0)
-                        .frame(height: 182).padding(.horizontal, 8)
+                    if let data = signalData {
+                        ECGInteractiveWave(data: data,
+                                            visibleSeconds: visibleSeconds,
+                                            centerSec: centerSec,
+                                            showMarkers: showMarkers)
+                            .frame(height: 220)
+                            .padding(.horizontal, 8)
+                            .background(
+                                GeometryReader { geo in
+                                    Color.clear
+                                        .onAppear { waveWidth = max(1, geo.size.width) }
+                                        .onChange(of: geo.size.width) { _, w in waveWidth = max(1, w) }
+                                }
+                            )
+                            .contentShape(Rectangle())
+                            .simultaneousGesture(
+                                DragGesture(minimumDistance: 8)
+                                    .onChanged { v in
+                                        // translation 是相对起点的累计位移，必须基于起点中心计算
+                                        let start = dragStartCenter ?? centerSec
+                                        if dragStartCenter == nil { dragStartCenter = start }
+                                        setCenter(start - Double(v.translation.width) / Double(waveWidth) * visibleSeconds)
+                                    }
+                                    .onEnded { _ in dragStartCenter = nil }
+                            )
+                            .accessibilityElement()
+                            .accessibilityLabel("心电波形")
+                            .accessibilityValue(String(format: "显示 %.1f 到 %.1f 秒",
+                                                       max(0, centerSec - visibleSeconds / 2),
+                                                       min(data.totalSeconds, centerSec + visibleSeconds / 2)))
+                            .accessibilityHint("左右拖动平移波形")
 
-                    HStack(spacing: 0) {
-                        ECGWave(seed: (Int(record.id) ?? 1) + 40, showGrid: false, lineColor: T.ecgRed.opacity(0.55), beats: 12).frame(height: 34)
-                        RoundedRectangle(cornerRadius: 4).stroke(T.blue, lineWidth: 1.5).frame(width: 60, height: 30)
-                    }.padding(.horizontal, 12)
+                        if showMinimap {
+                            ECGMiniMapView(data: data, centerSec: centerSec,
+                                           visibleSec: visibleSeconds, onSeek: { newCenter in
+                                setCenter(newCenter)
+                            })
+                            .frame(height: 40)
+                            .padding(.horizontal, 12)
+                            .accessibilityElement()
+                            .accessibilityLabel("波形导航")
+                            .accessibilityValue(String(format: "当前位置 %.0f 秒，共 %.0f 秒", centerSec, data.totalSeconds))
+                            .accessibilityHint("拖动定位到不同时间")
+                        }
 
-                    HStack(spacing: 16) {
-                        Image(systemName: "square.on.square").foregroundColor(T.ink2)
-                        Image(systemName: "eye.fill").foregroundColor(T.ink2)
-                        Image(systemName: "chevron.up.chevron.down").foregroundColor(T.ink2)
-                        Text("1×").font(.system(size: 11, weight: .semibold)).foregroundColor(T.ink2)
-                        Spacer()
-                    }.font(.system(size: 14)).padding(.horizontal, 14).padding(.vertical, 10)
+                        HStack(spacing: 16) {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.15)) { showMinimap.toggle() }
+                            } label: {
+                                Image(systemName: "square.on.square")
+                                    .foregroundColor(showMinimap ? T.blue : T.ink2)
+                            }
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.15)) { showMarkers.toggle() }
+                            } label: {
+                                Image(systemName: showMarkers ? "eye.fill" : "eye.slash.fill")
+                                    .foregroundColor(T.ink2)
+                            }
+                            Button { setCenter(visibleSeconds / 2) } label: {
+                                Image(systemName: "chevron.up.chevron.down").foregroundColor(T.ink2)
+                            }
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    zoomIdx = (zoomIdx + 1) % levelSeconds.count
+                                    setCenter(centerSec)
+                                }
+                            } label: {
+                                Text(levelLabels[zoomIdx])
+                                    .font(.system(size: 11, weight: .semibold)).foregroundColor(T.blue)
+                            }
+                            Spacer()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 14))
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                    } else {
+                        ECGWave(seed: Int(record.id) ?? 1, showGrid: true, showLabels: true,
+                                beats: 7, highlightPVC: record.pvc > 0)
+                            .frame(height: 182).padding(.horizontal, 8)
+                    }
                 }.cardStyle(0)
 
                 Picker("", selection: $segment) {
@@ -54,7 +140,12 @@ struct ECGDetailView: View {
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
         }
         .background(T.bg)
-        .onAppear { prediction = BeatClassifierService.shared.classify(record: record) }
+        .onAppear {
+            prediction = BeatClassifierService.shared.classify(record: record)
+            if signalData == nil {
+                signalData = ECGKitFeatureExtractor.displaySignal(for: record)
+            }
+        }
         .navigationTitle("心电图详情")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
