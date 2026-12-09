@@ -3,11 +3,12 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab = 0
     @State private var activeRecord: ECGRecord? = nil
+    @State private var showAnalysis = false
 
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationView {
-                HomeView(selectedTab: $selectedTab, onOpenRecord: { activeRecord = $0 })
+                HomeView(selectedTab: $selectedTab, onOpenRecord: { activeRecord = $0 }, onOpenAnalysis: { showAnalysis = true })
                     .navigationTitle("HeartLab")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -34,13 +35,16 @@ struct ContentView: View {
             .tabItem { Label("健康", systemImage: "heart.circle.fill") }.tag(2)
 
             NavigationView {
-                AnalysisView().navigationTitle("分析").navigationBarTitleDisplayMode(.inline)
+                TrendsView().navigationTitle("趋势").navigationBarTitleDisplayMode(.inline)
             }.navigationViewStyle(.stack)
-            .tabItem { Label("分析", systemImage: "chart.bar.fill") }.tag(3)
+            .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }.tag(3)
         }
         .accentColor(T.blue)
         .sheet(item: $activeRecord) { rec in
             NavigationView { ECGDetailView(record: rec) }.navigationViewStyle(.stack)
+        }
+        .sheet(isPresented: $showAnalysis) {
+            NavigationView { AnalysisView() }.navigationViewStyle(.stack)
         }
     }
 }

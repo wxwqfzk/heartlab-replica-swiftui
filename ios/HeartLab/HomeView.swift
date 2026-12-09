@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Binding var selectedTab: Int
     let onOpenRecord: (ECGRecord) -> Void
+    let onOpenAnalysis: () -> Void
 
     var body: some View {
         ScrollView {
@@ -19,19 +20,21 @@ struct HomeView: View {
                     }
                 }.padding(.horizontal, 2)
 
-                ZStack {
-                    LinearGradient(colors: [Color(uiColor: UIColor(red: 0.85, green: 0.95, blue: 1.0, alpha: 1)), Color(uiColor: UIColor(red: 0.92, green: 0.97, blue: 1.0, alpha: 1))], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    VStack(spacing: 8) {
-                        Text("您的心脏评分").font(.system(size: 14, weight: .medium)).foregroundColor(T.ink2)
-                        ScoreRing(value: DataStore.cardiacScore, size: 128)
-                        HStack(spacing: 4) {
-                            Image(systemName: "heart.fill").font(.system(size: 12)).foregroundColor(T.green)
-                            Text("良好").font(.system(size: 14, weight: .semibold)).foregroundColor(T.green)
-                        }
-                    }.padding(.vertical, 16)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: T.cardR, style: .continuous))
-                .shadow(color: T.shadowColor, radius: 10, x: 0, y: 3)
+                Button(action: onOpenAnalysis) {
+                    ZStack {
+                        LinearGradient(colors: [Color(uiColor: UIColor(red: 0.85, green: 0.95, blue: 1.0, alpha: 1)), Color(uiColor: UIColor(red: 0.92, green: 0.97, blue: 1.0, alpha: 1))], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        VStack(spacing: 8) {
+                            Text("您的心脏评分").font(.system(size: 14, weight: .medium)).foregroundColor(T.ink2)
+                            ScoreRing(value: DataStore.cardiacScore, size: 128)
+                            HStack(spacing: 4) {
+                                Image(systemName: "heart.fill").font(.system(size: 12)).foregroundColor(T.green)
+                                Text("良好").font(.system(size: 14, weight: .semibold)).foregroundColor(T.green)
+                            }
+                        }.padding(.vertical, 16)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: T.cardR, style: .continuous))
+                    .shadow(color: T.shadowColor, radius: 10, x: 0, y: 3)
+                }.buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("心律失常概览").font(.system(size: 16, weight: .bold)).foregroundColor(T.ink)
