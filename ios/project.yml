@@ -4,6 +4,10 @@ options:
   deploymentTarget: "16.0"
   groupSortPosition: top
   createIntermediateGroups: true
+packages:
+  ECGKit:
+    path: ECGKit
+    isValidSwiftPackage: true
 targets:
   HeartLab:
     type: application
@@ -15,6 +19,8 @@ targets:
           - "**/.DS_Store"
           - "ViewController.swift"
           - "Resources/**"
+    dependencies:
+      - package: ECGKit
     info:
       path: HeartLab/Info.plist
       properties:
