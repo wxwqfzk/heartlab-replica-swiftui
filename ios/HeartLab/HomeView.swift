@@ -104,7 +104,7 @@ private struct RecentRow: View {
     let record: ECGRecord
     var body: some View {
         HStack(spacing: 12) {
-            ECGWave(seed: Int(record.id) ?? 1, showGrid: false, beats: 5, lineColor: T.ecgRed)
+            ECGWave(seed: Int(record.id) ?? 1, showGrid: false, lineColor: T.ecgRed, beats: 5)
                 .frame(width: 84, height: 34).background(T.bg)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {

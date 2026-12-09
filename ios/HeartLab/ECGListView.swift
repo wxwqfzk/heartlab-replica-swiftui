@@ -57,7 +57,7 @@ private struct ListRow: View {
                 Spacer()
                 StatusPill(text: record.classification.rawValue, classification: record.classification)
             }
-            ECGWave(seed: Int(record.id) ?? 1, showGrid: false, beats: 8, lineColor: T.ecgRed).frame(height: 50)
+            ECGWave(seed: Int(record.id) ?? 1, showGrid: false, lineColor: T.ecgRed, beats: 8).frame(height: 50)
             HStack(spacing: 14) {
                 Label("\(record.heartRate) BPM", systemImage: "heart.fill").foregroundColor(T.red)
                 Label("\(record.hrv) ms", systemImage: "waveform.path.ecg").foregroundColor(T.blue)
